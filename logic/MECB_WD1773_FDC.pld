@@ -1,0 +1,82 @@
+Name            MECB_WD1773_FDC;
+Partno          U1;
+Date            12/2026;
+Revision        0.1;
+Designer        ;
+Company         ;
+Assembly        MECB WD1773 FDC / RTC card;
+Location        U1;
+Device          g22v10;
+
+/****************************************************************/
+/* ATF22V10C (-10 preferred, -15 acceptable at E <= 2 MHz).     */
+/* Address decode and bus control for the MECB WD1773 FDC card. */
+/* Compile with WinCUPL. Untested draft.                        */
+/****************************************************************/
+
+/*
+ * I/O map (offset within the CPU card I/O page, i.e. while ~IORQ is
+ * asserted). Default base $20; change the two field ranges to relocate.
+ *
+ *   $20-$23  WD1773  (A1:A0 select STATUS/CMD, TRACK, SECTOR, DATA)
+ *   $24-$27  W: control latch U4   R: status port U5
+ *
+ * MECB 6809 bus semantics (from the MECB 6809 / 6309 CPU card PLD):
+ *   ~IORQ = I/O page decoded & (E # Q)
+ *   ~RD   = R/W & E
+ *   ~WR   = !R/W & E
+ */
+
+/* ---- Inputs ---- */
+Pin 1  = !iorq;
+Pin 2  = a7;
+Pin 3  = a6;
+Pin 4  = a5;     /* pin 4 is IN/PD: leave power-down disabled when programming */
+Pin 5  = a4;
+Pin 6  = a3;
+Pin 7  = a2;
+Pin 8  = !rd;
+Pin 9  = !wr;
+Pin 10 = cpu_rw;     /* CPU R/W from a MECB user pin via JP3, 10k pull-up (R1) */
+Pin 11 = rwsel;      /* JP4 fitted = 1: use cpu_rw; open = 0 (R2 pull-down)    */
+Pin 13 = intrq;      /* WD1773 INTRQ                                           */
+Pin 14 = drq;        /* WD1773 DRQ (pin used as input)                         */
+Pin 15 = irq_en;     /* control latch bit 7 (pin used as input)                */
+
+/* ---- Outputs ---- */
+Pin 16 = !fdc_cs;    /* WD1773 ~CS                                             */
+Pin 17 = fdc_rw;     /* WD1773 R/~W (1 = read)                                 */
+Pin 18 = !latch_wr;  /* 74HCT273 CLK: register loads on the rising (trailing) edge */
+Pin 19 = !stat_oe;   /* 74HCT541 ~OE1                                          */
+Pin 20 = !buf_oe;    /* 74HCT245 ~OE (DIR is driven directly by ECB ~RD)       */
+Pin 21 = intrq_irq;  /* to 74LS06 -> JP1 -> ~INT / ~NMI / ~IQ0                 */
+Pin 22 = drq_irq;    /* to 74LS06 -> JP2 -> ~INT / ~NMI / ~IQ0                 */
+Pin 23 = spare;      /* to TP1                                                 */
+
+field io_addr = [a7..a2];
+
+fdc_sel = iorq & io_addr:[20..23];
+ctl_sel = iorq & io_addr:[24..27];
+
+/*
+ * rwsel = 0 (no CPU card modification):
+ *   CS is qualified by E (via ~RD/~WR) and R/~W is derived from ~WR.
+ *   Read and write strobes are only as long as E high (tRE/tWE >= 200 ns),
+ *   so this mode is safe only up to about E = 1.8-2 MHz.
+ * rwsel = 1 (CPU R/W brought onto a MECB user pin):
+ *   CS spans Q-rise to E-fall, giving ~250 ns strobes at E = 3 MHz.
+ */
+fdc_cs = fdc_sel & (rwsel # rd # wr);
+fdc_rw = (rwsel & cpu_rw) # (!rwsel & !wr);
+
+latch_wr = ctl_sel & wr;
+stat_oe  = ctl_sel & rd;
+
+/* Transceiver enabled only while data is valid, so it never fights the WD1773.
+   In rwsel mode it opens from Q-rise on writes, to give WD1773 data setup.   */
+buf_oe = (fdc_sel # ctl_sel) & (rd # wr # (rwsel & !cpu_rw));
+
+intrq_irq = intrq & irq_en;
+drq_irq   = drq & irq_en;
+
+spare = fdc_sel # ctl_sel;   /* scope trigger: card selected */

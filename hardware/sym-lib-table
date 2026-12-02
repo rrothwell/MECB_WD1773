@@ -1,0 +1,3 @@
+(sym_lib_table (version 7)
+  (lib (name "MECB_FDC")(type "KiCad")(uri "${KIPRJMOD}/MECB_FDC.kicad_sym")(options "")(descr "MECB FDC card symbols"))
+)
