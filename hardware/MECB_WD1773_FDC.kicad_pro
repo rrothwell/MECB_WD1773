@@ -77,7 +77,12 @@
           "width": 0.0
         }
       ],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "silk_edge_clearance|73533000|37830000|865ed9b7-7fb7-446f-bf3c-83fa3a0dcc79|4d8e6a74-20bb-4d0d-8da1-51c9f051d769",
+          ""
+        ]
+      ],
       "meta": {
         "filename": "board_design_settings.json",
         "version": 2
